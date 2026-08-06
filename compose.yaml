@@ -1,0 +1,104 @@
+# Proton Mail Bridge — standalone Coolify resource.
+#
+# Deliberately has NO "ports:" section. IMAP and SMTP are reachable on the
+# shared docker network only; nothing is published on the VPS.
+#
+# If your Coolify version strips the network block below, use
+# compose.coolify-managed-network.yaml instead and read the "Networking"
+# section of README.md.
+
+services:
+  proton-bridge:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        BRIDGE_VERSION: ${BRIDGE_VERSION:-3.25.0}
+        BRIDGE_DEB_REVISION: ${BRIDGE_DEB_REVISION:-1}
+        BRIDGE_DEB_SHA256: ${BRIDGE_DEB_SHA256:-6b0318f4f425ef1a19b63e2bd589bc1036d95f073cb9ac26b42c0fc63a8bc275}
+        BRIDGE_SIGNING_KEY_FPR: ${BRIDGE_SIGNING_KEY_FPR:-D51E64D3E63EDC3EEF7864CEE2C75D68E6234B07}
+        BRIDGE_INSTALL_METHOD: ${BRIDGE_INSTALL_METHOD:-deb}
+        IMAGE_REVISION: ${IMAGE_REVISION:-1}
+        BASE_IMAGE: ${BASE_IMAGE:-debian:trixie-slim}
+
+    # Never ":latest". The tag carries the Bridge version and the image revision.
+    image: ${IMAGE_NAME:-proton-bridge}:${BRIDGE_VERSION:-3.25.0}-${IMAGE_REVISION:-1}
+
+    restart: unless-stopped
+
+    # Bridge v3.25.0 installs no SIGTERM handler in --noninteractive mode
+    # (verified: no signal.Notify anywhere in the source). The entrypoint sends
+    # SIGTERM and escalates to SIGKILL after BRIDGE_SHUTDOWN_TIMEOUT, so give
+    # docker more time than that before it kills the container itself.
+    stop_grace_period: 90s
+
+    environment:
+      # ---- operating mode --------------------------------------------------
+      # "init"   -> container idles so you can run `bridge-cli` interactively
+      # "daemon" -> headless Bridge + internal proxies (normal operation)
+      BRIDGE_MODE: ${BRIDGE_MODE:-daemon}
+
+      # ---- ports -----------------------------------------------------------
+      # Loopback ports Bridge itself uses. Bridge stores these in its encrypted
+      # vault; 1143/1025 are what it picks on a fresh vault.
+      BRIDGE_IMAP_PORT: ${BRIDGE_IMAP_PORT:-1143}
+      BRIDGE_SMTP_PORT: ${BRIDGE_SMTP_PORT:-1025}
+      # Ports exposed to the docker network. Intentionally different.
+      PROXY_IMAP_PORT: ${PROXY_IMAP_PORT:-2143}
+      PROXY_SMTP_PORT: ${PROXY_SMTP_PORT:-2025}
+
+      # ---- identity / TLS --------------------------------------------------
+      BRIDGE_SERVICE_HOSTNAME: ${BRIDGE_SERVICE_HOSTNAME:-proton-bridge}
+      BRIDGE_TLS_EXTRA_HOSTNAMES: ${BRIDGE_TLS_EXTRA_HOSTNAMES:-}
+
+      # ---- logging / timing ------------------------------------------------
+      BRIDGE_LOG_LEVEL: ${BRIDGE_LOG_LEVEL:-info}
+      BRIDGE_STREAM_LOGS: ${BRIDGE_STREAM_LOGS:-false}
+      PROXY_LOG_LEVEL: ${PROXY_LOG_LEVEL:-2}
+      BRIDGE_STARTUP_TIMEOUT: ${BRIDGE_STARTUP_TIMEOUT:-300}
+      BRIDGE_SHUTDOWN_TIMEOUT: ${BRIDGE_SHUTDOWN_TIMEOUT:-45}
+
+      # NOTE: there is deliberately no PROTON_USERNAME / PROTON_PASSWORD /
+      # PROTON_2FA variable. Proton credentials are entered interactively in
+      # init mode and nowhere else.
+
+    # Documentation only — this does not publish anything to the host.
+    expose:
+      - "2143"
+      - "2025"
+
+    volumes:
+      # ONE volume for everything. Bridge spreads its state over
+      # ~/.config, ~/.local/share and ~/.cache, and the keyring lives in
+      # ~/.gnupg + ~/.password-store. A single $HOME volume keeps them
+      # consistent with each other; splitting them invites a partial restore
+      # that leaves the vault undecryptable.
+      #
+      # HIGHLY SENSITIVE: contains the Proton session, the Bridge vault, the
+      # passphrase-less GPG key that unlocks it, and the local mail database.
+      - proton-bridge-data:/home/bridge
+
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/proton-bridge-healthcheck"]
+      interval: 30s
+      timeout: 15s
+      retries: 3
+      start_period: 180s
+
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+    networks:
+      coolify:
+        aliases:
+          - ${BRIDGE_SERVICE_HOSTNAME:-proton-bridge}
+
+volumes:
+  proton-bridge-data:
+
+networks:
+  coolify:
+    external: true
+    name: ${COOLIFY_NETWORK_NAME:-coolify}

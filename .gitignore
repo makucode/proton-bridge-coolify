@@ -1,0 +1,27 @@
+# Never commit credentials or exported key material.
+.env
+.env.local
+*.pem
+*.key
+*.p12
+*.pfx
+proton-bridge-ca.pem
+secrets/
+
+# Backups contain the Proton session and the vault key. Keep them out of git
+# even when encrypted.
+backups/
+*.tar.gz
+*.tar.gz.age
+*.tar.gz.gpg
+*.sha256
+
+# The Proton release public key is intentionally NOT ignored:
+!keys/bridge_pubkey.gpg
+
+# Tooling
+.claude/settings.local.json
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

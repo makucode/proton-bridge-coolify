@@ -1,0 +1,17 @@
+# Everything in this repository is consumed by Linux: shell scripts run inside
+# the container, the Dockerfile and Makefile are read by Linux tooling. A CRLF
+# line ending turns "#!/usr/bin/env bash" into "bash\r", which fails with the
+# famously unhelpful "No such file or directory". Normalise to LF regardless of
+# the checkout platform.
+* text=auto eol=lf
+
+*.sh        text eol=lf
+*.yaml      text eol=lf
+*.yml       text eol=lf
+*.md        text eol=lf
+Dockerfile  text eol=lf
+Makefile    text eol=lf
+.env.example text eol=lf
+
+# Proton's release key: byte-for-byte as published, never line-ending-mangled.
+keys/*.gpg  -text

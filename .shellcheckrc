@@ -1,0 +1,7 @@
+# All scripts in this repository are bash 5, never POSIX sh. This is stated in
+# each script's header and enforced at runtime by require_bash5().
+shell=bash
+
+# common.sh is sourced, not executed; shellcheck cannot always follow the path
+# it will have inside the image.
+external-sources=true

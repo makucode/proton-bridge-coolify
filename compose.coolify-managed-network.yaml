@@ -1,0 +1,75 @@
+# Alternative compose file for Coolify installations where the explicit
+# external-network block in compose.yaml does not survive Coolify's compose
+# parser, or where you prefer to follow Coolify's own guidance
+# ("if your docker-compose.yml defines custom networks, remove them").
+#
+# With this file you rely entirely on Coolify:
+#   Resource -> Configuration -> "Connect To Predefined Network" = ON
+#
+# Consequence: there is no stable `proton-bridge` alias. Coolify names the
+# container <service>-<uuid>, so Snelf must address the bridge as
+#   proton-bridge-<uuid>
+# Find the exact name on the server with:
+#   docker ps --format '{{.Names}}' | grep '^proton-bridge'
+#
+# Because the certificate must then match that name, generate it with:
+#   BRIDGE_SERVICE_HOSTNAME=proton-bridge-<uuid> bridge-cert-init --force
+# or add it via BRIDGE_TLS_EXTRA_HOSTNAMES before the first cert-init.
+#
+# Everything else is identical to compose.yaml.
+
+services:
+  proton-bridge:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        BRIDGE_VERSION: ${BRIDGE_VERSION:-3.25.0}
+        BRIDGE_DEB_REVISION: ${BRIDGE_DEB_REVISION:-1}
+        BRIDGE_DEB_SHA256: ${BRIDGE_DEB_SHA256:-6b0318f4f425ef1a19b63e2bd589bc1036d95f073cb9ac26b42c0fc63a8bc275}
+        BRIDGE_SIGNING_KEY_FPR: ${BRIDGE_SIGNING_KEY_FPR:-D51E64D3E63EDC3EEF7864CEE2C75D68E6234B07}
+        BRIDGE_INSTALL_METHOD: ${BRIDGE_INSTALL_METHOD:-deb}
+        IMAGE_REVISION: ${IMAGE_REVISION:-1}
+        BASE_IMAGE: ${BASE_IMAGE:-debian:trixie-slim}
+
+    image: ${IMAGE_NAME:-proton-bridge}:${BRIDGE_VERSION:-3.25.0}-${IMAGE_REVISION:-1}
+
+    restart: unless-stopped
+    stop_grace_period: 90s
+
+    environment:
+      BRIDGE_MODE: ${BRIDGE_MODE:-daemon}
+      BRIDGE_IMAP_PORT: ${BRIDGE_IMAP_PORT:-1143}
+      BRIDGE_SMTP_PORT: ${BRIDGE_SMTP_PORT:-1025}
+      PROXY_IMAP_PORT: ${PROXY_IMAP_PORT:-2143}
+      PROXY_SMTP_PORT: ${PROXY_SMTP_PORT:-2025}
+      # Set this to the Coolify-generated container name once you know it.
+      BRIDGE_SERVICE_HOSTNAME: ${BRIDGE_SERVICE_HOSTNAME:-proton-bridge}
+      BRIDGE_TLS_EXTRA_HOSTNAMES: ${BRIDGE_TLS_EXTRA_HOSTNAMES:-}
+      BRIDGE_LOG_LEVEL: ${BRIDGE_LOG_LEVEL:-info}
+      BRIDGE_STREAM_LOGS: ${BRIDGE_STREAM_LOGS:-false}
+      PROXY_LOG_LEVEL: ${PROXY_LOG_LEVEL:-2}
+      BRIDGE_STARTUP_TIMEOUT: ${BRIDGE_STARTUP_TIMEOUT:-300}
+      BRIDGE_SHUTDOWN_TIMEOUT: ${BRIDGE_SHUTDOWN_TIMEOUT:-45}
+
+    expose:
+      - "2143"
+      - "2025"
+
+    volumes:
+      - proton-bridge-data:/home/bridge
+
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/proton-bridge-healthcheck"]
+      interval: 30s
+      timeout: 15s
+      retries: 3
+      start_period: 180s
+
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+volumes:
+  proton-bridge-data:

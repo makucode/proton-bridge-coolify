@@ -1,0 +1,40 @@
+# Keep the build context minimal and make it impossible to bake local state or
+# secrets into an image layer.
+
+# Local environment / secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+backups/
+*.tar.gz
+*.age
+*.gpg
+!keys/bridge_pubkey.gpg
+
+# VCS and tooling
+.git
+.gitignore
+.github
+.claude
+.vscode
+.idea
+.hadolint.yaml
+.shellcheckrc
+
+# Docs and host-only scripts: not needed to build the image
+README.md
+LICENSE
+Makefile
+compose.yaml
+compose.coolify-managed-network.yaml
+examples/
+scripts/
+
+# OS noise
+.DS_Store
+Thumbs.db

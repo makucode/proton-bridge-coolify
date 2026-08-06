@@ -1,0 +1,25 @@
+# hadolint configuration.
+#
+# Every ignore below is a deliberate decision, not a convenience.
+
+ignored:
+  # DL3006 — "Always tag the version of an image explicitly".
+  # Every FROM here uses a build argument: ${BASE_IMAGE} (default
+  # debian:trixie-slim, never :latest) and bridge-${BRIDGE_INSTALL_METHOD},
+  # which selects between two locally defined stages. hadolint cannot resolve
+  # either. The README documents how to pin BASE_IMAGE to a digest.
+  - DL3006
+
+  # DL3008 — "Pin versions in apt-get install".
+  # Debian point releases remove superseded package versions from the mirrors,
+  # so a pinned apt version turns into an unbuildable image within weeks. The
+  # reproducibility guarantee in this repository comes from pinning the base
+  # image digest plus the SHA-256 and OpenPGP signature of the Proton artefact,
+  # which is where it actually matters.
+  - DL3008
+
+trustedRegistries:
+  - docker.io
+  - ghcr.io
+
+failure-threshold: warning
